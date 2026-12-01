@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+#
+# gws - Docker 経由で Google Workspace CLI を実行するラッパー。
+#
+# Codex CLI など AI エージェントからは、このスクリプトを PATH に通しておけば
+# 通常の `gws` コマンドと同じ感覚で使える（Docker の存在を意識しなくてよい）。
+#
+# サービスアカウント鍵はイメージに焼き込まず、実行時に読み取り専用でマウントする。
+#
+# 環境変数で挙動を上書き可能:
+#   GWS_IMAGE   使用する Docker イメージ名        (default: my-gws-cli)
+#   GWS_SA_KEY  サービスアカウント鍵のパス        (default: ~/.config/gws/service-account-key.json)
+#
+set -euo pipefail
+
+IMAGE="${GWS_IMAGE:-my-gws-cli}"
+SA_KEY="${GWS_SA_KEY:-$HOME/.config/gws/service-account-key.json}"
+
+if [[ ! -f "$SA_KEY" ]]; then
+  echo "gws: サービスアカウント鍵が見つかりません: $SA_KEY" >&2
+  echo "gws: GWS_SA_KEY に service-account.json のパスを設定してください。" >&2
+  exit 1
+fi
+
+# 対話端末に接続されているときだけ TTY を割り当てる（エージェントからの
+# 非対話実行でも壊れないように）。
+tty_flags=(-i)
+if [[ -t 0 && -t 1 ]]; then
+  tty_flags=(-it)
+fi
+
+exec docker run --rm "${tty_flags[@]}" \
+  --user "$(id -u):$(id -g)" \
+  -e HOME=/tmp \
+  -v "$SA_KEY:/secrets/sa.json:ro" \
+  -e GOOGLE_APPLICATION_CREDENTIALS=/secrets/sa.json \
+  -v "$PWD:/workspace" \
+  -w /workspace \
+  "$IMAGE" "$@"

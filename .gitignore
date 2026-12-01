@@ -1,0 +1,8 @@
+.DS_Store
+*.DS_Store
+
+# OpenSCAD backups
+*.scad.bak
+
+# OS/editor junk
+Thumbs.db

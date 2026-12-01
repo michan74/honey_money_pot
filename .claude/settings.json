@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(~/.config/gws/**)",
+      "Read(//Users/emi/.config/gws/**)",
+      "Read(**/service-account*.json)",
+      "Read(**/*-key.json)",
+      "Read(**/*credentials*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cmd=$(jq -r '.tool_input.command // \"\"'); if printf '%s' \"$cmd\" | grep -qiE 'service-account[-.]|/\\.config/gws/|credential|[-_]key\\.json'; then printf '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"秘密鍵・認証情報ファイルへのアクセスはブロックされています\"}}'; fi",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
