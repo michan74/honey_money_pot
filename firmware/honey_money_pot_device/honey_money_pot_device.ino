@@ -25,11 +25,10 @@
 #include <ESP32Servo.h>
 #include <Preferences.h>
 
-// ---- ★設定（ここを自分の環境に合わせる）------------------------------------
-#define WIFI_SSID   "YOUR_WIFI_SSID"
-#define WIFI_PASS   "YOUR_WIFI_PASS"
-#define HMP_URL     "http://192.168.1.10:8723/state"   // PC の hmp serve の host:port
+// WIFI_SSID / WIFI_PASS / HMP_URL を定義する。secrets.h.example をコピーして作る
+#include "secrets.h"
 
+// ---- ★設定（ここを自分の環境に合わせる）------------------------------------
 #define SERVO_PIN   2        // XIAO の D0=GPIO2。橙(信号)を接続
 #define POLL_MS     10000    // ポーリング間隔(ms)
 

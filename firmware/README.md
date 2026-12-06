@@ -6,17 +6,35 @@ PC の `hmp serve` をポーリングし、`gems_lost` の増分だけサーボ�
 ## 1. 準備（Arduino IDE）
 
 1. ボードマネージャに ESP32 を追加 → **Seeed Studio XIAO ESP32C3** を選択
-2. ライブラリをインストール:
-   - **ESP32Servo**（Kevin Harrington）
-   - **ArduinoJson**（Benoit Blanchon, v6/v7）
+2. ライブラリをインストール
+   - ライブラリはほかの人が書いて配っている部品のプログラム。スケッチ先頭の `#include <ESP32Servo.h>` などで使う
+   - 入れていないと、書き込み時に `Compilation error: ESP32Servo.h: No such file or directory` のようなエラーになる
+   - 入れ方
+     1. 左端のアイコンから「ライブラリマネージャ」（本が並んだ形）を開く。メニューからは「スケッチ → ライブラリをインクルード → ライブラリを管理…」
+     2. 検索欄にライブラリ名を入れ、下の「入れるもの」の作者名と合うものの「インストール」を押す
+   - 入れるもの
+     - **ESP32Servo**（Kevin Harrington）: サーボの制御。`servo_test` でも使う
+     - **ArduinoJson**（Benoit Blanchon, v6/v7）: `hmp serve` の JSON の読み取り
 3. XIAO のピンヘッダをはんだ付け（未実装なら）、外付けアンテナを装着
 
-## 2. 設定（スケッチ冒頭の ★設定 を編集）
+## 2. 設定
+
+### WiFi と接続先（`secrets.h`）
+
+WiFi のパスワードなどはリポジトリに入れないため、スケッチとは別の `secrets.h` に書きます。`secrets.h` は `.gitignore` の対象です。
+
+1. `honey_money_pot_device/secrets.h.example` を、同じフォルダに `secrets.h` という名前でコピーする
+2. `secrets.h` の値を書き換える
 
 | 定義 | 内容 |
 |------|------|
 | `WIFI_SSID` / `WIFI_PASS` | 自宅WiFi（XIAOとPCは同一LAN） |
 | `HMP_URL` | `http://<PCのIP>:8723/state`（PCで `hmp serve` を起動しておく） |
+
+### サーボ（スケッチ冒頭の ★設定）
+
+| 定義 | 内容 |
+|------|------|
 | `SERVO_PIN` | サーボ信号(橙)をつなぐピン。既定 `2`（XIAO の D0=GPIO2） |
 | `FEED_ANGLE` / `DROP_ANGLE` | 0° / 90°（機構に合わせて微調整） |
 | `SWING_MS` | 片道の待ち。渋ければ伸ばす |
