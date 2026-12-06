@@ -27,7 +27,7 @@ void setup() {
   Serial.println("servo_test start");
 
   servo.setPeriodHertz(50);
-  servo.attach(SERVO_PIN, SERVO_MIN_US, SERVO_MAX_US);
+  servo.attach(SERVO_PIN);
   servo.write(FEED_ANGLE);
   delay(1000);
 }
@@ -36,11 +36,11 @@ void loop() {
   count++;
   Serial.printf("[%ld] -> DROP %d deg\n", count, DROP_ANGLE);
   servo.write(DROP_ANGLE);
-  delay(SWING_MS);
+  delay(1000);
 
   Serial.printf("[%ld] -> FEED %d deg\n", count, FEED_ANGLE);
   servo.write(FEED_ANGLE);
-  delay(SWING_MS);
+  delay(1000);
 
-  delay(PAUSE_MS);
+  delay(1000);
 }
