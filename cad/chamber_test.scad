@@ -25,6 +25,10 @@ wall      = 2;     // 側壁・底の肉厚
 layer_gap = 2;     // 1層の余裕（壁高 = D + layer_gap）
 grid      = true;  // 内底に10mm方眼（数えやすく）
 
+/* [ソリッド版] Tinkercad等で中身を自分で抜く用 */
+solid       = false;  // true で空洞なしの塊を出力
+solid_depth = 0;      // 0=トレイと同じ厚み(wall+wall_h)。>0 で指定厚み(前後の彫りしろ確保)
+
 $fn = 96;
 
 wall_h   = D + layer_gap;          // 12mm：ビーズが1層しか入らない高さ
@@ -36,7 +40,14 @@ outer_r  = corner_r + wall;
 module rrect(w, h, r)
   offset(r=r) offset(delta=-r) square([w, h], center=true);
 
+// --- ソリッド版（空洞なしの塊。中身は使う人が差し引く） ---
+if (solid) {
+  h = (solid_depth > 0) ? solid_depth : (wall + wall_h);
+  linear_extrude(h) rrect(outer_w, outer_h, outer_r);
+}
+
 // --- トレイ本体（底＋丸い壁、上面開放） ---
+if (!solid)
 difference() {
   linear_extrude(wall + wall_h) rrect(outer_w, outer_h, outer_r);
   translate([0, 0, wall])
@@ -44,7 +55,7 @@ difference() {
 }
 
 // --- 参考: 10mm方眼（内底、丸い窓の内側だけに表示） ---
-if (grid)
+if (grid && !solid)
   translate([0, 0, wall])
   intersection() {
     linear_extrude(0.6) rrect(inner_w, inner_h, corner_r);
