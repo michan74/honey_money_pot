@@ -1,0 +1,4 @@
+# clasp が push するのは下記だけ（README等は上げない）
+**/*
+!appsscript.json
+!honey_money_pot.gs

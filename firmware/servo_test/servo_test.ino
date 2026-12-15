@@ -12,7 +12,7 @@
 
 #define SERVO_PIN    2       // XIAO の D0=GPIO2
 #define FEED_ANGLE   0
-#define DROP_ANGLE   90
+#define DROP_ANGLE   45      // 実機で45に調整
 #define SWING_MS     450     // 片道の待ち時間(ms)
 #define PAUSE_MS     4100    // 1往復ごとの休み(ms)。片道2回と合わせて約5秒周期
 #define SERVO_MIN_US 500     // 0°のパルス幅

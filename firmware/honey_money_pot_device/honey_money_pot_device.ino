@@ -1,13 +1,13 @@
 // =============================================================================
 // honey_money_pot : XIAO ESP32-C3 ファーム（開ループ・ポーリング）
 // -----------------------------------------------------------------------------
-// PC の `hmp serve` が公開する GET /state → {gems_lost, epoch, total_gems} を
-// 10秒ごとにポーリングし、「落とすべき総数」と「自分が落とした数(dropped)」の差分だけ
-// サーボを 1スイング（FEED→DROP→FEED）させてビーズを落とす。
+// HMP_URL（GAS の Webアプリ /exec。将来 hmp serve でも可）が返す JSON
+//   {gems_lost, total_gems, epoch} を 10秒ごとにポーリングし、「落とすべき総数」と
+//   「自分が落とした数(dropped)」の差分だけサーボを1スイングさせてビーズを落とす。
 // dropped / epoch は Preferences(NVS) に保存し、停電復帰でも二重落下しない。
 //
-// 機構: 縦軸ディスク式エスカープメント（1スイング=1個）。drop は 0°→90°→0°。
-//       （design.md の「0°→180°」はドラム旧案の表記。最終機構は 90°）
+// 機構: 縦軸ディスク式エスカープメント（1スイング=1個）。
+//       振り角は下の DROP_ANGLE（実機に合わせ 45° に設定）。
 //
 // 必要ライブラリ（Arduino IDE / arduino-cli でインストール）:
 //   - ESP32 ボードパッケージ（Seeed XIAO ESP32C3 を選択）
@@ -21,11 +21,12 @@
 
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <WiFiClientSecure.h>   // httpsに必要
 #include <ArduinoJson.h>
 #include <ESP32Servo.h>
 #include <Preferences.h>
 
-// WIFI_SSID / WIFI_PASS / HMP_URL を定義する。secrets.h.example をコピーして作る
+// WIFI_SSID / WIFI_PASS / HMP_URL を定義する。
 #include "secrets.h"
 
 // ---- ★設定（ここを自分の環境に合わせる）------------------------------------
@@ -34,7 +35,7 @@
 
 // サーボ角（機構に合わせて調整）
 #define FEED_ANGLE  0        // feed（ビーズを受ける位置）
-#define DROP_ANGLE  90       // drop（ビーズを落とす位置）= escapement の drop_angle
+#define DROP_ANGLE  45       // drop（ビーズを落とす位置）= escapement の drop_angle（実機で45に調整）
 #define SWING_MS    450      // 片道の待ち時間(ms)。渋ければ伸ばす
 #define SERVO_MIN_US 500     // 0°のパルス幅
 #define SERVO_MAX_US 2400    // 180°のパルス幅
@@ -77,17 +78,34 @@ void pollAndDrop() {
   if (WiFi.status() != WL_CONNECTED) return;
 
   HTTPClient http;
-  http.setConnectTimeout(4000);
-  http.setTimeout(4000);
-  if (!http.begin(HMP_URL)) { Serial.println("http.begin failed"); return; }
+  http.setConnectTimeout(6000);
+  http.setTimeout(6000);
+  // https(トンネル)なら TLS クライアント、http(LAN直) なら素のクライアント
+  WiFiClientSecure sclient;
+  WiFiClient       pclient;
+  String url = HMP_URL;
+  bool ok;
+  if (url.startsWith("https")) {
+    sclient.setInsecure();        // 証明書検証はスキップ（ホビー用途）
+    ok = http.begin(sclient, url);
+  } else {
+    ok = http.begin(pclient, url);
+  }
+  if (!ok) { Serial.println("http.begin failed"); return; }
+  http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);  // GAS は302で googleusercontent へ飛ぶ
 
   int code = http.GET();
   if (code != 200) { Serial.printf("GET %d\n", code); http.end(); return; }
 
-  JsonDocument doc;
-  DeserializationError err = deserializeJson(doc, http.getStream());
+  String payload = http.getString();   // chunked転送を正しくデコード（getStreamだと生チャンクが混ざる）
   http.end();
-  if (err) { Serial.printf("json: %s\n", err.c_str()); return; }
+
+  JsonDocument doc;
+  DeserializationError err = deserializeJson(doc, payload);
+  if (err) {
+    Serial.printf("json: %s | body=%.120s\n", err.c_str(), payload.c_str());
+    return;
+  }
 
   long gemsLost  = doc["gems_lost"]  | 0;
   long totalGems = doc["total_gems"] | 0;
@@ -125,7 +143,7 @@ void setup() {
 
   ESP32PWM::allocateTimer(0);
   servo.setPeriodHertz(50);
-  servo.attach(SERVO_PIN, SERVO_MIN_US, SERVO_MAX_US);
+  servo.attach(SERVO_PIN);   // servo_test と同じ既定レンジ（45°で落ちる設定に合わせる）
   servo.write(FEED_ANGLE);   // 初期位置
 
   connectWiFi();

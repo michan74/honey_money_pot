@@ -49,10 +49,45 @@ WiFi のパスワードなどはリポジトリに入れないため、スケッ
 
 XIAO が落ちる（突入電流）なら 5V-GND 間に 470〜1000µF（materials.md #5）。
 
+## 3.5 AP隔離WiFi での接続（cloudflared トンネル）
+
+家のWiFiが **AP隔離**（同じWiFiでも端末同士が直接通信できない）だと、デバイスはPCの
+`http://<PCのIP>:8723` に**届きません**。そこで **cloudflared トンネル**でPCの `hmp serve`
+を**インターネット公開URL**にし、デバイスはそのURLを叩きます（LANのピア通信を使わない）。
+
+### 仕組み
+```
+[デバイス] --インターネット--> [Cloudflare] ==トンネル== [PCのcloudflared] --> localhost:8723 (hmp serve)
+```
+PCの cloudflared が Cloudflare へ**外向き接続**を張り、公開URLをくれる。デバイスはその公開URL
+へリクエスト → Cloudflare → トンネル → PC、と流れる。**両者はインターネットに出られればよく、
+同一LANである必要がない**ので AP隔離を回避できる。
+
+### 手順
+```bash
+brew install cloudflared
+hmp serve                                        # 端末A: ポート8723で公開
+cloudflared tunnel --url http://localhost:8723   # 端末B: 公開URLが表示される
+#   → https://xxxx-yyyy.trycloudflare.com  のようなURLが出る
+```
+表示されたURLに `/state` を付けて `secrets.h` の `HMP_URL` に設定:
+```
+#define HMP_URL "https://xxxx-yyyy.trycloudflare.com/state"
+```
+ファームは https を検知して `WiFiClientSecure`＋`setInsecure()` で接続する（対応済み）。
+
+### 注意
+- **お手軽トンネルのURLは起動のたびに変わる**。URLが変わったら `secrets.h` を直して再書き込み。
+  固定URLが欲しければ Cloudflare アカウント＋独自ドメインで「名前付きトンネル」にする。
+- PCは `hmp serve` と `cloudflared` を**起動しっぱなし**にする。
+- デバイスもPCも**インターネット接続**が必要（同一LAN不要）。
+
 ## 4. 書き込み & 動作確認
 
-1. PC: `hmp serve` 起動 → ブラウザで `http://<PCのIP>:8723/state` が JSON を返すか確認
-2. XIAO に書き込み → シリアルモニタ(115200)でログ確認
+1. PC: `hmp serve` ＋ `cloudflared tunnel --url http://localhost:8723` を起動
+   → 公開URL `https://xxx.trycloudflare.com/state` をブラウザで開き JSON が返るか確認
+   （AP隔離でない環境なら `http://<PCのIP>:8723/state` でも可）
+2. 公開URLを `secrets.h` の `HMP_URL` に設定 → XIAO に書き込み → シリアルモニタ(115200)
 3. PC: `hmp add 1000` → 10秒以内にサーボが1スイング（ビーズ1個落下）すればOK
 4. `hmp reset` → `epoch` が上がり `dropped=0`（注ぎ直し扱い。二重落下しない）
 

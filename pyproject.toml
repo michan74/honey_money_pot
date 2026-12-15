@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hmp"
+version = "0.1.0"
+description = "はちみつマネーポット — CLI 予算エンジン (Phase 0)"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+hmp = "hmp.cli:main"
+
+[tool.setuptools]
+packages = ["hmp"]

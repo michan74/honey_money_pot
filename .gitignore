@@ -9,3 +9,19 @@ Thumbs.db
 
 # Firmware secrets
 firmware/**/secrets.h
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+
+# hmp 状態ファイル（ローカル）
+state.json
+
+# clasp (Apps Script CLI)
+.clasp.json
+.clasprc.json
+node_modules/
