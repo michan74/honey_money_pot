@@ -4,7 +4,7 @@ AP隔離WiFi・PC常時起動なしでも動くよう、**頭脳をGoogleのク�
 Gmailのカード利用通知を読み、ジェム状態を算出して、デバイスがポーリングする `/state` を公開する。
 
 ```
-[GAS 時間トリガー] 楽天カード通知メール → 台帳シートに追記（messageIdで重複排除）
+[GAS 時間トリガー] カードの利用通知メール → 台帳シートに追記（messageIdで重複排除）
 [GAS doGet(全員公開)] reset_time以降の合計 → {gems_left,gems_lost,total_gems,epoch} をJSON
 [デバイス] そのURLをポーリング → (gems_lost - dropped) 個だけサーボ
 ```
@@ -76,7 +76,7 @@ clasp open-web-app              # デプロイURLをブラウザで開く（= /s
 - 本番の自動運用は**この GAS が頭脳**。`/state` のJSON形式は hmp serve と同一なので、デバイスから見れば
   どちらでも同じ（URLを差し替えるだけ）。
 
-## 楽天カード メール書式（参考・2026時点）
+## カード利用通知メールの書式（例）
 
 本文に以下が含まれる前提でパースする（`honey_money_pot.gs` の正規表現）:
 ```

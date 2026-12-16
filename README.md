@@ -1,62 +1,68 @@
-# gws (Dockerized Google Workspace CLI)
+# 🍯 はちみつマネーポット (Honey Money Pot)
 
-[`@googleworkspace/cli`](https://www.npmjs.com/package/@googleworkspace/cli) の `gws`
-コマンドを Docker コンテナ内に隔離して実行するための構成です。
-秘密鍵（サービスアカウント）やその権限をホスト環境から切り離し、AI エージェントに
-ローカル環境を直接触らせずに Google Workspace を操作させたい場合に向いています。
+カードを使うと、蜂蜜ポットから「はちみつジェム（ガラスビーズ）」が1粒ずつ落ちて減っていく——
+**今月の予算を“見えるビーズの量”で可視化する物理デバイス**。
 
-## 構成
+![はちみつマネーポット](docs/img/IMG_4617.jpeg)
 
-| ファイル     | 役割 |
-|--------------|------|
-| `Dockerfile` | `gws` をインストールしたイメージ定義 |
-| `bin/gws`    | `docker run ...` を呼ぶだけのホスト側ラッパー |
-| `.dockerignore` | ビルドコンテキストから秘密情報・不要物を除外 |
+## これは何？
 
-## 1. イメージのビルド
+- 満タンのビーズ＝今月の予算。**カードを使うと、その金額分のビーズがポットから落ちて消える**。
+- 見えているビーズの量＝残りの予算。ひと目で分かる。
+- 1ビーズ = ¥1,000／予算 ¥50,000 → 満タン **50個**。月初にビーズを戻して満タンに。
 
-```bash
-docker build -t my-gws-cli .
+## 仕組み（データの流れ）
+
+```
+カード利用
+  → カードの利用通知メール → Gmail
+  → GAS（メールを集計し、残ジェム数を JSON で公開）
+  → XIAO ESP32-C3 が定期ポーリング
+  → 増えた支出の分だけサーボを回し、ビーズを1粒ずつ落下
 ```
 
-## 2. サービスアカウント鍵を用意
+**ポイント：頭脳をクラウド（GAS）に置いた。** 家の WiFi が AP 隔離で「PC⇄デバイス」の直接通信が
+できなかったため、状態の計算・保持を Google Apps Script に任せ、デバイスはインターネット経由で
+その公開 URL を見に行くだけにした。→ **PC の常時起動もトンネルも不要**、AP 隔離も回避。
 
-鍵はイメージに焼き込まず、実行時に読み取り専用でマウントします。デフォルトの
-参照先は `~/.config/gws/service-account-key.json` です。
+## リポジトリ構成
 
-```bash
-mkdir -p ~/.config/gws
-cp /path/to/service-account-key.json ~/.config/gws/service-account-key.json
-chmod 600 ~/.config/gws/service-account-key.json
-```
+| フォルダ | 内容 |
+|----------|------|
+| [`gas/`](gas/) | **クラウドの頭脳**。GAS が Gmail（カード通知）を集計し `/exec` で状態 JSON を公開（clasp 管理） |
+| [`firmware/`](firmware/) | **デバイス**。XIAO ESP32-C3 がポーリング → サーボでビーズ落下 |
+| [`cad/`](cad/) | **3D プリント部品**（実際に印刷した STL） |
+| [`hmp/`](hmp/) | Python CLI（予算エンジン Phase 0。ローカル検証/参照用。GAS と同じ JSON 形式） |
+| [`docs/`](docs/) | 設計書・寸法・写真 |
 
-別の場所に置きたい場合は `GWS_SA_KEY` で上書きできます。
+## 機構：縦軸ディスク式エスカープメント
 
-## 3. ラッパーを PATH に通す
+貫通ポケットを持つ薄いディスクが縦軸で回り、ビーズを feed 穴 から drop 穴 へ運んで
+**1スイング＝1粒**だけ真下に落とす（単粒化）。サーボ（DG90）で駆動。
+設計の経緯・寸法は [`docs/physical_design.md`](docs/physical_design.md)。
 
-```bash
-chmod +x bin/gws
-# 例: このリポジトリの bin を PATH に追加
-export PATH="$PWD/bin:$PATH"
-```
+## セットアップ
 
-これで Codex CLI などのエージェントは、Docker を意識せず通常どおり `gws ...` を
-実行できます。
+| 対象 | 手順 |
+|------|------|
+| クラウド (GAS) | [`gas/README.md`](gas/README.md) — スプレッドシート＋Apps Script、clasp でデプロイ |
+| デバイス (ファーム) | [`firmware/README.md`](firmware/README.md) — XIAO ESP32-C3、arduino-cli で書き込み |
+| 3D プリント | [`cad/README.md`](cad/README.md) — 部品一覧 |
 
-```bash
-gws drive files list
-```
+## 使い方
 
-## 環境変数
+1. 月初：ビーズを満タンに戻し、スプレッドシートのメニュー「注ぎ直し」を押す（カウンタ初期化）。
+2. 以降：カードを使うと、通知メール → GAS → デバイス と伝わり、**自動でビーズが落ちる**。
 
-| 変数        | 既定値                                  | 説明 |
-|-------------|------------------------------------------|------|
-| `GWS_IMAGE` | `my-gws-cli`                             | 使用する Docker イメージ名 |
-| `GWS_SA_KEY`| `~/.config/gws/service-account-key.json` | マウントするサービスアカウント鍵のパス |
+## 技術スタック
 
-## 補足
+Google Apps Script (clasp) / Arduino・ESP32 (arduino-cli, ESP32Servo, ArduinoJson) /
+3D プリント (OpenSCAD ＋ Tinkercad, ウッド PLA) / Python（標準ライブラリのみ）
 
-- カレントディレクトリは `/workspace` としてマウントされるため、
-  ファイルのダウンロード/アップロードはそのディレクトリ基準で行われます。
-- コンテナはホストの UID/GID で実行するため、生成ファイルが root 所有に
-  ならないようにしています。
+## ステータス
+
+**card → Gmail → GAS → デバイス → ビーズ落下 まで全線で動作確認済み** 🍯
+連続落下時のビーズ供給（ポット内の形状）は調整中。
+
+---
+<sub>※ `Dockerfile` / `bin/gws` はこのリポジトリの別用途の名残で、本プロジェクトとは無関係です。</sub>
