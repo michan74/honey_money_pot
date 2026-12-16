@@ -31,12 +31,13 @@
 
 // ---- ★設定（ここを自分の環境に合わせる）------------------------------------
 #define SERVO_PIN   2        // XIAO の D0=GPIO2。橙(信号)を接続
-#define POLL_MS     10000    // ポーリング間隔(ms)
+#define POLL_MS     10000    // ポーリング間隔(ms)。実験中は10秒。本番は半日(=43200000)程度でOK
 
 // サーボ角（機構に合わせて調整）
 #define FEED_ANGLE  0        // feed（ビーズを受ける位置）
 #define DROP_ANGLE  45       // drop（ビーズを落とす位置）= escapement の drop_angle（実機で45に調整）
 #define SWING_MS    450      // 片道の待ち時間(ms)。渋ければ伸ばす
+#define DROP_GAP_MS 2000     // 連続で落とす時、ビーズ1個ごとの間隔(ms)。
 #define SERVO_MIN_US 500     // 0°のパルス幅
 #define SERVO_MAX_US 2400    // 180°のパルス幅
 // ----------------------------------------------------------------------------
@@ -128,7 +129,8 @@ void pollAndDrop() {
     swingOnce();
     dropped += 1;
     need    -= 1;
-    nvsSave();            // 1個ごとに保存して停電に強く
+    nvsSave();                          // 1個ごとに保存して停電に強く
+    if (need > 0) delay(DROP_GAP_MS);   // 次の1個まで“間”をあける（バタバタ防止）
   }
 }
 
