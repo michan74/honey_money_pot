@@ -66,11 +66,14 @@ void connectWiFi() {
 }
 
 // サーボ1スイング = ビーズ1個
+// 動かす時だけ attach し、終わったら detach して保持電流を切る（唸り・発熱・ストール防止）
 void swingOnce() {
+  servo.attach(SERVO_PIN);
   servo.write(DROP_ANGLE);
   delay(SWING_MS);
   servo.write(FEED_ANGLE);
   delay(SWING_MS);
+  servo.detach();          // ここで通電を切る＝待機中は無励磁
 }
 
 // /state を取得して必要分だけ落とす
@@ -146,7 +149,9 @@ void setup() {
   ESP32PWM::allocateTimer(0);
   servo.setPeriodHertz(50);
   servo.attach(SERVO_PIN);   // servo_test と同じ既定レンジ（45°で落ちる設定に合わせる）
-  servo.write(FEED_ANGLE);   // 初期位置
+  servo.write(FEED_ANGLE);   // 初期位置へ一度だけ動かす
+  delay(600);
+  servo.detach();            // 以後は待機中=無励磁（唸り・発熱・ストール防止）
 
   connectWiFi();
 }
